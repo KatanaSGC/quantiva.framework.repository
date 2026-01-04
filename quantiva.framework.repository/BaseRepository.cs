@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Reflection;
-using System.Text.Json;
 using Dapper;
 
 namespace quantiva.framework.repository;
@@ -9,10 +8,20 @@ public class BaseRepository
 {
     public static DynamicParameters ToParameters(params (string, object)[] parameters) =>
         new(parameters.ToList().ToDictionary());
+
+    public static DynamicParameters ToParameters(params (string, DbOperator, object)[] parameters)
+    {
+        var dynamicParameters = new DynamicParameters();
+        
+        foreach (var parameter in parameters)
+            dynamicParameters.Add(parameter.Item1, parameter.Item3);
+        
+        return dynamicParameters;
+    }
     
     public static DynamicParameters ToParameters(IDictionary<string, object> dictionary) => new(dictionary);
     
-    public static Dictionary<string, object?>? ToDictionary(object? obj)
+    public static Dictionary<string, object?> ToDictionary(object? obj)
     {
         if (obj == null) 
             throw new Exception("Object is null");
@@ -42,6 +51,43 @@ public class BaseRepository
         }
         return where;
     }
+
+    public static string GenerateWhereParams(params (string, DbOperator,object)[] parameters)
+    {
+        var where = "WHERE ";
+        var lenght = parameters.Count();
+        
+        foreach (var parameter in parameters)
+        {
+            if (parameter.Item2 == DbOperator.Like)
+            {
+                where += lenght is 1 
+                    ? $"{parameter.Item1} LIKE CONCAT('%', @{parameter.Item1}, '%')" 
+                    : $"{parameter.Item1} LIKE CONCAT('%', @{parameter.Item1}, '%') AND ";
+            }
+            else
+            {
+                var op = parameter.Item2 switch
+                {
+                    DbOperator.Equal => "=",
+                    DbOperator.NotEqual => "!=",
+                    DbOperator.GreaterThan => ">",
+                    DbOperator.LessThan => "<",
+                    DbOperator.GreaterThanOrEqual => ">=",
+                    DbOperator.LessThanOrEqual => "<=",
+                    DbOperator.Distinct => "<>",
+                    _ => throw new ArgumentOutOfRangeException()
+                };
+                
+                where += lenght is 1 
+                    ? $"{parameter.Item1} {op} @{parameter.Item1}" 
+                    : $"{parameter.Item1} {op} @{parameter.Item1} AND ";
+            }
+            
+            lenght--;
+        }
+        return where;
+    }
     
     public static string GenerateWhereParams(params (string, object)[] parameters)
     {
@@ -59,7 +105,7 @@ public class BaseRepository
     {
         var entityType = typeof(T);
         var tableAttribute = entityType.GetCustomAttribute<TableAttribute>(false);
-        return tableAttribute == null ? tableAttribute!.Name : typeof(T).Name;;
+        return tableAttribute != null ? tableAttribute.Name : typeof(T).Name;
     }
     
     public static string GenerateSelect<T>(string? db = null)
@@ -76,6 +122,13 @@ public class BaseRepository
 
         return db is null ? $"SELECT {fields} FROM {table}" : $"SELECT {fields} FROM {db}.{table}";
     }
+
+    public static string GenerateCount<T>(string? db = null)
+    {
+        var table = GetTableName<T>();
+        return $"SELECT COUNT(*) FROM {db ?? String.Empty}.{table}";
+    }
+
     
     public static string GenerateInsert<T>(string db = null!)
     {
