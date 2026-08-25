@@ -2,8 +2,6 @@
 
 Librería .NET para acceso a datos con soporte multi-motor de base de datos, construida sobre **Dapper**. Proporciona un repositorio genérico, generación automática de consultas SQL a partir de expresiones lambda, operaciones masivas y soporte de Unit of Work.
 
-> **Nota:** el proyecto `WebApplication1` incluido en el workspace es únicamente un proyecto de pruebas/ejemplo y **no** forma parte de la librería.
-
 ## Características
 
 - **Repositorio genérico** (`ISQLRepository` / `IDbRepository`) con operaciones CRUD, consultas, conteo y paginación.
